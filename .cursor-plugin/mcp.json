@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "claude-motion": {
+      "url": "https://api.nnennajohn.com/api/mcp/claude-motion/mcp",
+      "headers": {
+        "Authorization": "Bearer ${env:CLAUDE_MOTION_KEY}"
+      }
+    }
+  }
+}

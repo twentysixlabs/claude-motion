@@ -1,0 +1,19 @@
+{
+  "name": "motion-films",
+  "displayName": "Claude Motion",
+  "version": "0.1.0",
+  "description": "Plan a short motion film scene by scene, render it on your own machine with Remotion or HyperFrames, and check the render against the plan. A key adds the Claude Motion Library of film breakdowns.",
+  "author": {
+    "name": "Twentysix Labs LLC"
+  },
+  "repository": "https://github.com/twentysixlabs/claude-motion",
+  "license": "MIT",
+  "keywords": [
+    "claude-motion",
+    "motion",
+    "remotion",
+    "hyperframes",
+    "easing",
+    "mcp"
+  ]
+}

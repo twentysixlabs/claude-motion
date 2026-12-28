@@ -1,0 +1,16 @@
+{
+  "name": "twentysixlabs",
+  "owner": {
+    "name": "Twentysix Labs LLC",
+    "email": "hello@burna.ai"
+  },
+  "metadata": {
+    "description": "Two skills that plan a short motion film and check your render against the plan."
+  },
+  "plugins": [
+    {
+      "name": "motion-films",
+      "source": "./"
+    }
+  ]
+}

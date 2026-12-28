@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "claude-motion": {
+      "type": "http",
+      "url": "${CLAUDE_MOTION_URL:-https://api.nnennajohn.com}/api/mcp/claude-motion/mcp",
+      "headers": {
+        "Authorization": "Bearer ${CLAUDE_MOTION_KEY}"
+      }
+    }
+  }
+}
