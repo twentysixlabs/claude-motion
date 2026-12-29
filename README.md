@@ -31,6 +31,28 @@ For a whole team, an admin of your Cursor account can import this repository as 
 
 Then ask your agent: "Plan a ten-second launch film for my app with Claude Motion, render it, and check it."
 
+## Get the newest version
+
+A new version does not come by itself. **For Claude Code,** run this in a terminal:
+
+```bash
+claude plugin marketplace update twentysixlabs
+```
+
+and then this:
+
+```bash
+claude plugin update motion-films@twentysixlabs
+```
+
+**For Cursor,** run this:
+
+```bash
+git -C ~/.cursor/plugins/local/motion-films pull
+```
+
+Then start Claude Code or Cursor again. In Claude Code, `/plugin` has a page Marketplaces, where you can turn on updates for `twentysixlabs`, and they come by themselves from then on.
+
 ## What you need
 
 - To plan and render: Node, and Remotion or HyperFrames.
@@ -40,7 +62,7 @@ Then ask your agent: "Plan a ten-second launch film for my app with Claude Motio
 
 The plugin also knows the way to Claude Motion's Library: published films, broken down scene by scene by role, technique, transitions and easing. Your agent looks up there how others have timed a scene.
 
-The Library needs a free key from claudemotion.com, which is not open yet. Until you have one, Claude Code lists the server `claude-motion` as not connected. Both skills work all the same.
+The Library needs a free key from claudemotion.com. While that address does not answer, the site is not open yet, and there is no key to be had. Until you have one, Claude Code lists the server `claude-motion` as not connected. Both skills work all the same.
 
 Once you have a key, set it as `CLAUDE_MOTION_KEY` in the shell or the app you start Claude Code or Cursor from. It begins with `cm_mcp_`. Your agent then has 50 look-ups a day, counted in UTC. Each film's first scene shows its easing in full. The others show everything except their easing.
 

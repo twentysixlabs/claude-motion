@@ -6,14 +6,22 @@
 //     [--tolerance-ms 100] [--out render-check.json]
 //
 // Writes render-check.json and exits 0 when every check passed, 1 when one
-// failed or the plan's timeline is broken, and 2 when the render cannot be
-// read. Nothing leaves the machine.
+// failed or the plan's timeline is broken, 2 when the render cannot be read, and
+// 3 when none failed and a cut could not be told from a movement. Nothing
+// leaves the machine.
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
-/** ffmpeg's scene-change score above which a frame counts as a cut. */
+/** ffmpeg's scene-change score above which a frame counts as a cut, wherever it stands. */
 const CUT_SCORE = 0.3;
+/** A cut between two pictures on the same quiet background changes little of the picture: a
+ * logo that goes scored 0.09, sixteen times what any other frame did. So where the plan has
+ * a cut, a change counts from this score on, if it is so many times above every frame around. */
+const QUIET_CUT_SCORE = 0.01;
+const STANDS_OUT = 8;
+const AROUND_MS = 500;
 
 function args(argv) {
   const named = {};
@@ -112,27 +120,66 @@ function measuredLengthMs(render) {
   }
 }
 
-/** Every frame ffmpeg scores as a scene change, in ms, or null when it cannot read the render. */
-function measuredCutsMs(render) {
+/** How much of the picture each frame changes, or null when ffmpeg cannot read the render. */
+function frameScores(render) {
   const run = spawnSync(
     'ffmpeg',
     [
-      '-hide_banner',
-      '-nostats',
-      '-i',
-      render,
-      '-filter:v',
-      `select='gt(scene,${CUT_SCORE})',showinfo`,
-      '-f',
-      'null',
-      '-',
+      ...['-hide_banner', '-nostats', '-i', render, '-an', '-filter:v'],
+      "select='gte(scene,0)',metadata=print:key=lavfi.scene_score:file=-",
+      ...['-f', 'null', '-'],
     ],
-    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+    { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 },
   );
   if (run.status !== 0) return null;
-  return [...run.stderr.matchAll(/pts_time:([0-9.]+)/g)].map((match) =>
-    Math.round(Number(match[1]) * 1000),
+  return [
+    ...run.stdout.matchAll(
+      /pts_time:([0-9.]+)\s+lavfi\.scene_score=([0-9.]+)/g,
+    ),
+  ].map(([, seconds, score]) => ({
+    ms: Math.round(Number(seconds) * 1000),
+    score: Number(score),
+  }));
+}
+
+/** The frames where the picture changes at once, in ms. */
+export const cutsIn = (frames) =>
+  frames.filter(({ score }) => score > CUT_SCORE).map(({ ms }) => ms);
+
+/** The change nearest to a planned cut, within the tolerance, that stands out from the
+ * frames around it; null where none does. A fade or a move changes many frames alike. */
+export function quietCutNear(frames, plannedMs, toleranceMs) {
+  const standsOut = ({ ms, score }) =>
+    score >= QUIET_CUT_SCORE &&
+    frames.every(
+      (other) =>
+        other.ms === ms ||
+        Math.abs(other.ms - ms) > AROUND_MS ||
+        score >= other.score * STANDS_OUT,
+    );
+  const found = frames
+    .filter(({ ms }) => Math.abs(ms - plannedMs) <= toleranceMs)
+    .filter(standsOut)
+    .sort((a, b) => b.score - a.score);
+  return found[0]?.ms ?? null;
+}
+
+/** The first change after a still picture near a planned cut, where the change goes on. It is a
+ * cut into a scene that moves at once, or the start of a fade or a wipe: how much each frame
+ * changes is the same for both, so it is for a person to look at. Null where there is none. */
+export function changeOutOfStillness(frames, plannedMs, toleranceMs) {
+  const found = frames.find(
+    ({ ms, score }) =>
+      Math.abs(ms - plannedMs) <= toleranceMs &&
+      score >= QUIET_CUT_SCORE &&
+      frames.every(
+        (other) =>
+          other.ms >= ms ||
+          ms - other.ms > AROUND_MS ||
+          score >= other.score * STANDS_OUT,
+      ),
   );
+  return found?.ms ?? null;
 }
 
 /** The boundaries the plan makes a hard cut, by the scenes either side. */
@@ -167,8 +214,9 @@ function main() {
   if (report.timelineProblems.length > 0) finish('plan-invalid', 1);
 
   const lengthMs = measuredLengthMs(options.render);
-  const cuts = lengthMs === null ? null : measuredCutsMs(options.render);
-  if (lengthMs === null || cuts === null) finish('unreadable', 2);
+  const frames = lengthMs === null ? null : frameScores(options.render);
+  if (lengthMs === null || frames === null) finish('unreadable', 2);
+  const cuts = cutsIn(frames);
 
   report.checks.push({
     check: 'length',
@@ -188,22 +236,36 @@ function main() {
             : best,
         null,
       );
-    const passed =
+    const isNear =
       nearest !== null &&
       Math.abs(nearest - cut.plannedMs) <= options.toleranceMs;
-    if (passed) matched.add(nearest);
+    if (isNear) matched.add(nearest);
+    const measured = isNear
+      ? nearest
+      : quietCutNear(frames, cut.plannedMs, options.toleranceMs);
+    const unclear =
+      measured === null
+        ? changeOutOfStillness(frames, cut.plannedMs, options.toleranceMs)
+        : null;
     report.checks.push({
       check: 'cut',
       scenes: cut.scenes,
       plannedMs: cut.plannedMs,
-      measuredMs: passed ? nearest : null,
-      nearestMs: nearest,
-      passed,
+      measuredMs: measured,
+      nearestMs: measured ?? unclear ?? nearest,
+      passed: measured !== null,
+      ...(unclear === null ? {} : { unclear: true }),
     });
   }
   report.unplannedCutsMs = cuts.filter((ms) => !matched.has(ms));
-  const passed = report.checks.every((check) => check.passed);
-  finish(passed ? 'passed' : 'failed', passed ? 0 : 1);
+  const open = report.checks.filter((check) => !check.passed);
+  if (open.length === 0) finish('passed', 0);
+  if (open.every((check) => check.unclear)) finish('unclear', 3);
+  finish('failed', 1);
 }
 
-main();
+if (
+  process.argv[1] &&
+  realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+)
+  main();

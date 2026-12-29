@@ -15,7 +15,7 @@ You write one file, `scene-plan.json`, and then the project that renders it. The
 
 ## 1. Find references (optional)
 
-The Library needs a key. Without one the `claude-motion` MCP server does not connect (401), and nothing is broken: go on to step 2 with curves of your own, say that they are yours, and tell the member that a key would add references. Do not ask them to repair a token they never had.
+The Library needs a key. Without one the `claude-motion` MCP server does not connect (401), and nothing is broken: go on to step 2 with curves of your own. In your report, say that the curves are yours and that a free key would add references from the Library. Do not write that a token was rejected, or that one has to be updated: there is none.
 
 With the `claude-motion` MCP server connected, look at how published films do what the member wants:
 
@@ -27,6 +27,8 @@ With the `claude-motion` MCP server connected, look at how published films do wh
 Each film's first scene is its open sample and shows its easing curves to everyone. Any other scene may answer `detail: { locked: 'pro' }`: its curves are not open to everyone. Say what `nextStep` says, and offer nothing it does not. Never fill a locked scene's curves with a guess presented as the film's. Choose your own curve and say that it is yours.
 
 While the Library has no films, every tool answers `library: 'not open yet'` with a `message`. Tell the member what it says, and go on to step 2 without a reference.
+
+A key has 50 look-ups a day. When a tool answers that today's calls are used, do not ask again: each further call is refused until midnight UTC. Go on with the curves you have found, or with curves of your own. Tell the member that the day's look-ups are used, when they renew in the member's own time, and which curves come from the Library and which are yours. `search_scenes` and `get_film` already hold each open scene in full, so a `get_scene` after them is a look-up for nothing.
 
 Every Library breakdown says whether a person has reviewed it (`reviewStatus`: `ai-annotated` or `reviewed`). Tell the member when a reference is AI-annotated.
 
